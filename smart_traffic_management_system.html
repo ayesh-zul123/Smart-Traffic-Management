@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Traffic Management System</title>
+<style>
+:root{--bg:#10141b;--card:#161b23;--in:#1e242e;--blue:#5296d5;--txt:#c9d1dc;--mut:#8893a3;--green:#5ccf7a;--red:#e5645f;--amber:#f2b84b}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--txt);font:15px/1.5 system-ui,Segoe UI,sans-serif;padding:16px}
+h1{color:var(--blue);text-align:center;font-size:clamp(22px,4vw,38px)}
+h2{color:var(--blue);font-size:18px;margin-bottom:10px}
+.sub{text-align:center;color:var(--mut);margin-bottom:14px}
+nav{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:16px}
+button{background:var(--in);color:var(--txt);border:1px solid transparent;border-radius:9px;padding:8px 14px;font:inherit;cursor:pointer}
+button:hover{border-color:var(--blue)}
+button.on,button.p{background:var(--blue);color:#fff}
+input,select{background:var(--in);color:var(--txt);border:1px solid #2b3442;border-radius:9px;padding:8px 10px;font:inherit;width:100%}
+.tab{display:none}.tab.on{display:block}
+.grid{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;max-width:1300px;margin:0 auto}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;max-width:1300px;margin:0 auto}
+@media(max-width:800px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border-radius:18px;padding:18px;box-shadow:0 6px 20px #0006;min-width:0}
+.wide{max-width:1300px;margin:16px auto 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.row>*{flex:1}
+.stats{background:var(--in);border-radius:10px;padding:10px 14px}
+.stats b{color:var(--green)}
+.bars{display:flex;align-items:flex-end;gap:4px;height:300px;overflow-x:auto}
+.bar{flex:1;min-width:16px;text-align:center;font-size:11px;display:flex;flex-direction:column;justify-content:flex-end;height:100%}
+.bar i{display:block;background:var(--blue);border-radius:7px 7px 3px 3px;transition:height .15s}
+.bar.cmp i{background:var(--amber)}.bar.swp i{background:var(--red)}.bar.ok i{background:var(--green)}.bar.out{opacity:.25}
+.msg{min-height:24px;margin:8px 0;text-align:center;color:var(--amber)}
+pre{background:#0c1016;border-radius:10px;padding:10px;font-size:13px;overflow-x:auto}
+pre span{display:block;padding:0 6px}pre span.on{background:#5296d544;border-radius:4px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:6px 8px;border-bottom:1px solid #2b3442;text-align:left;white-space:nowrap}
+tr.on{background:#5296d526}.scroll{overflow-x:auto}
+canvas{width:100%;height:260px;display:block}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:40px;margin:8px 0}
+.chip{background:var(--in);border:1px solid var(--blue);border-radius:8px;padding:4px 10px;font-size:13px}
+.chip.em{border-color:var(--red);color:var(--red)}.chip.hit{background:var(--green);color:#000}
+.roads{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.road{background:var(--in);border-radius:12px;padding:10px}
+.light{display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--red);margin-right:8px}
+.road.go{outline:2px solid var(--green)}.road.go .light{background:var(--green)}
+svg{width:100%;height:auto}small{color:var(--mut)}
+</style>
+</head>
+<body>
+<h1>Smart Traffic Management System</h1>
+<p class="sub">Data Structures and Algorithms Visualizer</p>
+<nav id="nav"></nav>
+
+<section class="tab" id="signal">
+ <div class="card wide" style="margin-top:0">
+  <h2>Live Intersection: Queue, Circular Linked List, Priority Queue</h2>
+  <div class="row"><button class="p" id="arrive">Add vehicles</button><button id="ambulance">Send ambulance</button><button id="tick">Next signal step</button><button id="auto">Auto run</button></div>
+  <div class="msg" id="sigMsg"></div>
+  <div class="roads" id="roads"></div>
+  <h2 style="margin-top:14px">Emergency priority queue (max-heap)</h2>
+  <div class="chips" id="heapView"></div>
+  <small>Each road is a FIFO queue. Signal phases form a circular linked list (N → E → S → W → N). Emergency vehicles leave first, in order of priority.</small>
+ </div>
+</section>
+
+<section class="tab" id="sort">
+ <div class="grid">
+  <div class="card">
+   <h2>Vehicle counts per junction</h2>
+   <input id="sInput" aria-label="Custom data">
+   <div class="row"><button class="p" id="sLoad">Use my data</button><button id="sRand">Randomize</button></div>
+   <small>2–30 whole numbers, 0–999</small>
+   <div class="row" data-speed><button data-ms="700">Slow</button><button class="on" data-ms="250">Medium</button><button data-ms="60">Fast</button></div>
+   <div class="row"><button class="p" id="sStart">Start</button><button id="sPause">Pause</button><button id="sStep">Step</button><button id="sReset">Reset</button></div>
+   <div class="stats" id="sStats"></div>
+  </div>
+  <div class="card">
+   <div class="row" id="sAlgos"></div>
+   <div class="bars" id="sBars"></div>
+   <div class="msg" id="sMsg"></div>
+   <small>Amber = comparing · Red = moving · Green = in final place</small>
+   <pre id="sCode"></pre>
+  </div>
+ </div>
+ <div class="card wide scroll"><h2>Time and space complexity</h2><table id="sTable"></table></div>
+</section>
+
+<section class="tab" id="search">
+ <div class="grid">
+  <div class="card">
+   <h2>Find a vehicle ID</h2>
+   <input id="fInput" aria-label="Vehicle IDs">
+   <div class="row"><button class="p" id="fLoad">Use my data</button><button id="fRand">Randomize</button></div>
+   <input id="fTarget" type="number" placeholder="ID to search" aria-label="Target">
+   <div class="row" data-speed><button data-ms="1200">Slow</button><button class="on" data-ms="600">Medium</button><button data-ms="200">Fast</button></div>
+   <div class="row"><button class="p" id="fStart">Search</button><button id="fPause">Pause</button><button id="fStep">Step</button><button id="fReset">Reset</button></div>
+   <div class="stats" id="fStats"></div>
+  </div>
+  <div class="card">
+   <div class="row" id="fAlgos"></div>
+   <div class="bars" id="fBars"></div>
+   <div class="msg" id="fMsg"></div>
+   <pre id="fCode"></pre>
+  </div>
+ </div>
+ <div class="card wide scroll"><h2>Time and space complexity</h2><table id="fTable"></table></div>
+</section>
+
+<section class="tab" id="compare">
+ <div class="card wide" style="margin-top:0">
+  <h2>Performance comparison</h2>
+  <div class="row">
+   <select id="cType" aria-label="Input type"><option value="random">Random</option><option value="sorted">Already sorted (best for some)</option><option value="reversed">Reversed</option><option value="nearly">Nearly sorted</option><option value="few">Many duplicates</option><option value="custom">My data from Sorting tab</option></select>
+   <input id="cSize" type="number" value="1000" min="10" max="5000" aria-label="Input size">
+   <button class="p" id="cRun">Run comparison</button>
+  </div>
+  <small>Size 10–5000. Times are averages measured in your browser, so they vary slightly between runs.</small>
+  <div class="msg" id="cMsg"></div>
+  <div class="scroll"><table id="cTable"></table></div>
+ </div>
+ <div class="two wide">
+  <div class="card"><h2>Execution time (ms)</h2><canvas id="cTime"></canvas></div>
+  <div class="card"><h2>Comparisons</h2><canvas id="cCmp"></canvas></div>
+  <div class="card"><h2>Swaps / moves</h2><canvas id="cSwp"></canvas></div>
+  <div class="card"><h2>Growth: comparisons vs input size</h2><canvas id="cGrow"></canvas><div class="chips" id="cLegend"></div></div>
+  <div class="card"><h2>Search: worst-case comparisons</h2><canvas id="cSearch"></canvas><small>Linear (blue) vs Binary (green) at sizes 10 to 10,000</small></div>
+ </div>
+</section>
+
+<section class="tab" id="structs">
+ <div class="two">
+  <div class="card"><h2>Stack: operator action log (undo)</h2>
+   <div class="row"><input id="stIn" placeholder="e.g. Close Mall Road"><button class="p" id="stPush">Push</button><button id="stPop">Pop (undo)</button></div>
+   <div class="chips" id="stView"></div><small>LIFO · push O(1), pop O(1), space O(n)</small></div>
+  <div class="card"><h2>Doubly linked list: convoy on a road</h2>
+   <div class="row"><input id="llIn" placeholder="Plate"><button class="p" id="llHead">Add front</button><button id="llTail">Add end</button><button id="llDel">Remove</button><button id="llRev">Traverse reverse</button></div>
+   <div class="chips" id="llView"></div><small>Insert at ends O(1), search and remove O(n), space O(n)</small></div>
+  <div class="card"><h2>Hash table: vehicle registry</h2>
+   <div class="row"><input id="hPlate" placeholder="Plate e.g. LEB-123"><input id="hOwner" placeholder="Owner"></div>
+   <div class="row"><button class="p" id="hPut">Register</button><button id="hGet">Look up</button><button id="hDel">Delete</button></div>
+   <div id="hView"></div><div class="msg" id="hMsg"></div><small>Separate chaining · average O(1), worst O(n), space O(n)</small></div>
+  <div class="card"><h2>Trees: speed violations (BST / AVL)</h2>
+   <div class="row"><input id="tIn" type="number" placeholder="Recorded speed"><button class="p" id="tAdd">Insert</button><button id="tDel">Delete</button><button id="tFind">Search</button></div>
+   <div class="row"><button id="tAvl">AVL balancing: ON</button><select id="tOrder" aria-label="Traversal"><option value="in">Inorder</option><option value="pre">Preorder</option><option value="post">Postorder</option><option value="level">Level order</option></select></div>
+   <svg id="tView" viewBox="0 0 600 300"></svg><div class="msg" id="tMsg"></div><small>AVL: O(log n). Plain BST: average O(log n), worst O(n). Space O(n)</small></div>
+ </div>
+ <div class="card wide"><h2>Graph: city road network</h2>
+  <div class="row"><select id="gFrom" aria-label="From"></select><select id="gTo" aria-label="To"></select></div>
+  <div class="row"><button class="p" id="gDij">Dijkstra shortest route</button><button id="gBfs">BFS</button><button id="gDfs">DFS</button><button id="gMst">Kruskal MST</button><button id="gClear">Reopen all roads</button></div>
+  <div class="msg" id="gMsg">Tap a road to close or reopen it.</div>
+  <svg id="gView" viewBox="0 0 700 370"></svg>
+  <small>V = junctions, E = roads. BFS/DFS O(V+E) · Dijkstra with min-heap O((V+E) log V) · Kruskal with union-find O(E log E)</small>
+ </div>
+</section>
+
+<script id="core">
+/* ===== Pure algorithms and data structures (no DOM) ===== */
+function makeOps(a, rec){
+  const s={c:0,w:0}, done=new Set();
+  const snap=(hl,type,line,msg)=>rec&&rec.push({a:a.slice(),hl,type,line,msg,c:s.c,w:s.w,done:[...done]});
+  return {a,s,
+    less(i,j,line){s.c++;rec&&snap([i,j],'cmp',line,`Compare ${a[i]} and ${a[j]}`);return a[i]<a[j]},
+    lessV(x,y,i,line){s.c++;rec&&snap([i],'cmp',line,`Compare ${x} and ${y}`);return x<y},
+    swap(i,j,line){if(i===j)return;const t=a[i];a[i]=a[j];a[j]=t;s.w++;rec&&snap([i,j],'swp',line,`Swap ${a[j]} and ${a[i]}`)},
+    set(i,v,line){a[i]=v;s.w++;rec&&snap([i],'swp',line,`Write ${v} at index ${i}`)},
+    mark(i){rec&&done.add(i)}, snap};
+}
+const SORTS={
+ 'Bubble':{big:['O(n)','O(n²)','O(n²)','O(1)','Yes'],code:['repeat passes over the array','  compare neighbours a[j], a[j+1]','  if out of order: swap them','  stop early if a pass had no swap'],
+  run(o){const n=o.a.length;for(let i=0;i<n-1;i++){let moved=false;for(let j=0;j<n-1-i;j++)if(o.less(j+1,j,1)){o.swap(j,j+1,2);moved=true}o.mark(n-1-i);if(!moved)break}}},
+ 'Selection':{big:['O(n²)','O(n²)','O(n²)','O(1)','No'],code:['for each position i','  find the smallest in the rest','  remember its index','  swap it into position i'],
+  run(o){const n=o.a.length;for(let i=0;i<n-1;i++){let m=i;for(let j=i+1;j<n;j++)if(o.less(j,m,1))m=j;o.swap(i,m,3);o.mark(i)}}},
+ 'Merge':{big:['O(n log n)','O(n log n)','O(n log n)','O(n)','Yes'],code:['split the range into halves','sort each half recursively','compare the fronts of both halves','write the smaller one back'],
+  run(o){const a=o.a;(function ms(l,r){if(r-l<2)return;const m=(l+r)>>1;ms(l,m);ms(m,r);const L=a.slice(l,m),R=a.slice(m,r);let i=0,j=0,k=l;
+   while(i<L.length&&j<R.length)o.set(k++,o.lessV(R[j],L[i],k,2)?R[j++]:L[i++],3);
+   while(i<L.length)o.set(k++,L[i++],3);while(j<R.length)o.set(k++,R[j++],3)})(0,a.length)}},
+ 'Quick':{big:['O(n log n)','O(n log n)','O(n²)','O(log n)','No'],code:['pick the middle value as pivot','compare each item with the pivot','move smaller items to the left','place pivot, then sort both sides'],
+  run(o){(function qs(l,h){while(l<h){o.swap((l+h)>>1,h,0);let p=l;for(let j=l;j<h;j++)if(o.less(j,h,1))o.swap(p++,j,2);o.swap(p,h,3);o.mark(p);
+   if(p-l<h-p){qs(l,p-1);l=p+1}else{qs(p+1,h);h=p-1}}})(0,o.a.length-1)}},
+ 'Insertion':{big:['O(n)','O(n²)','O(n²)','O(1)','Yes'],code:['take the next item','compare with the one before it','swap left while it is smaller'],
+  run(o){for(let i=1;i<o.a.length;i++)for(let j=i;j>0&&o.less(j,j-1,1);j--)o.swap(j,j-1,2)}},
+ 'Heap':{big:['O(n log n)','O(n log n)','O(n log n)','O(1)','No'],code:['build a max-heap','swap the largest to the end','sift down to restore the heap'],
+  run(o){const sift=(i,n)=>{for(;;){let m=i,l=2*i+1,r=l+1;if(l<n&&o.less(m,l,2))m=l;if(r<n&&o.less(m,r,2))m=r;if(m===i)return;o.swap(i,m,2);i=m}};
+   const n=o.a.length;for(let i=(n>>1)-1;i>=0;i--)sift(i,n);for(let e=n-1;e>0;e--){o.swap(0,e,1);o.mark(e);sift(0,e)}}},
+ 'Shell':{big:['O(n log n)','Depends on gaps','O(n²)','O(1)','No'],code:['start with gap = n/2','compare items one gap apart','swap if out of order, halve gap'],
+  run(o){const n=o.a.length;for(let g=n>>1;g>0;g>>=1)for(let i=g;i<n;i++)for(let j=i;j>=g&&o.less(j,j-g,1);j-=g)o.swap(j,j-g,2)}},
+ 'Counting':{big:['O(n+k)','O(n+k)','O(n+k)','O(n+k)','Yes*'],code:['count how often each value occurs','walk the counts from low to high','write values back'],
+  run(o){const a=o.a,count=[];for(const v of a)count[v]=(count[v]||0)+1;let k=0;for(let v=0;v<count.length;v++)for(let t=0;t<(count[v]||0);t++)o.set(k++,v,2)}},
+ 'Radix':{big:['O(d(n+b))','O(d(n+b))','O(d(n+b))','O(n+b)','Yes'],code:['for ones, tens, hundreds…','drop each item into a digit bucket','collect the buckets in order'],
+  run(o){const a=o.a,max=a.reduce((x,y)=>Math.max(x,y),0);for(let e=1;e<=max;e*=10){const b=Array.from({length:10},()=>[]);for(const v of a)b[Math.floor(v/e)%10].push(v);let k=0;for(const q of b)for(const v of q)o.set(k++,v,2)}}}
+};
+function runSort(name,data,record){
+  const a=data.slice(),frames=record?[]:null,o=makeOps(a,frames);
+  SORTS[name].run(o);
+  if(record)frames.push({a:a.slice(),hl:[],line:-1,msg:'Sorted!',c:o.s.c,w:o.s.w,done:a.map((_,i)=>i)});
+  return {a,c:o.s.c,w:o.s.w,frames};
+}
+const SEARCHES={
+ 'Linear':{big:['O(1)','O(n)','O(n)','O(1)'],code:['start at the first item','compare item with the target','if equal, return its index','if none match, return -1'],
+  run(a,t,rec){let c=0;for(let i=0;i<a.length;i++){c++;rec&&rec.push({hl:[i],line:1,c,msg:`Check index ${i}: ${a[i]}`,lo:i,hi:a.length-1});if(a[i]===t)return{i,c}}return{i:-1,c}}},
+ 'Binary':{big:['O(1)','O(log n)','O(log n)','O(1)'],code:['low = 0, high = n - 1','look at the middle item','if equal, return mid','else keep the left or right half'],
+  run(a,t,rec){let lo=0,hi=a.length-1,c=0;while(lo<=hi){const m=(lo+hi)>>1;c++;rec&&rec.push({hl:[m],line:1,c,msg:`Range ${lo}–${hi}, middle is ${a[m]}`,lo,hi});if(a[m]===t)return{i:m,c};if(a[m]<t)lo=m+1;else hi=m-1}return{i:-1,c}}}
+};
+class Heap{
+  constructor(before){this.d=[];this.before=before}
+  push(x){const d=this.d;d.push(x);for(let i=d.length-1;i>0;){const p=(i-1)>>1;if(!this.before(d[i],d[p]))break;[d[i],d[p]]=[d[p],d[i]];i=p}}
+  pop(){const d=this.d,top=d[0],last=d.pop();if(d.length){d[0]=last;for(let i=0;;){let m=i;for(const k of[2*i+1,2*i+2])if(k<d.length&&this.before(d[k],d[m]))m=k;if(m===i)break;[d[i],d[m]]=[d[m],d[i]];i=m}}return top}
+}
+/* Tree */
+const H=n=>n?n.h:0, fix=n=>(n.h=1+Math.max(H(n.l),H(n.r)),n);
+const rotR=n=>{const x=n.l;n.l=x.r;x.r=fix(n);return fix(x)}, rotL=n=>{const x=n.r;n.r=x.l;x.l=fix(n);return fix(x)};
+function balance(n,avl){fix(n);if(!avl)return n;const b=H(n.l)-H(n.r);
+  if(b>1){if(H(n.l.l)<H(n.l.r))n.l=rotL(n.l);return rotR(n)}
+  if(b<-1){if(H(n.r.r)<H(n.r.l))n.r=rotR(n.r);return rotL(n)}return n}
+function insert(n,v,avl){if(!n)return{v,h:1};if(v<n.v)n.l=insert(n.l,v,avl);else if(v>n.v)n.r=insert(n.r,v,avl);return balance(n,avl)}
+function remove(n,v,avl){if(!n)return null;if(v<n.v)n.l=remove(n.l,v,avl);else if(v>n.v)n.r=remove(n.r,v,avl);else{if(!n.l)return n.r;if(!n.r)return n.l;let s=n.r;while(s.l)s=s.l;n.v=s.v;n.r=remove(n.r,s.v,avl)}return balance(n,avl)}
+function traverse(root,kind){const out=[];if(kind==='level'){const q=root?[root]:[];while(q.length){const n=q.shift();out.push(n.v);n.l&&q.push(n.l);n.r&&q.push(n.r)}return out}
+  (function go(n){if(!n)return;kind==='pre'&&out.push(n.v);go(n.l);kind==='in'&&out.push(n.v);go(n.r);kind==='post'&&out.push(n.v)})(root);return out}
+/* Graph */
+const NODES=[['Airport',60,70],['Stadium',260,50],['Mall',480,60],['Harbour',640,120],['University',100,240],['City Centre',320,190],['Hospital',520,240],['Station',300,320]];
+const EDGES=[[0,1,6],[0,4,5],[1,2,7],[1,5,4],[2,3,5],[2,5,6],[2,6,4],[3,6,6],[4,5,7],[4,7,8],[5,6,5],[5,7,3],[6,7,6]];
+const adj=closed=>{const g=NODES.map(()=>[]);EDGES.forEach(([u,v,w],e)=>{if(!closed.has(e)){g[u].push([v,w,e]);g[v].push([u,w,e])}});return g};
+function dijkstra(s,t,closed){const g=adj(closed),d=NODES.map(()=>Infinity),prev=[],pq=new Heap((a,b)=>a[0]<b[0]);d[s]=0;pq.push([0,s]);
+  while(pq.d.length){const[du,u]=pq.pop();if(du>d[u])continue;for(const[v,w,e]of g[u])if(du+w<d[v]){d[v]=du+w;prev[v]=[u,e];pq.push([d[v],v])}}
+  if(d[t]===Infinity)return null;const nodes=[t],edges=[];for(let x=t;x!==s;x=prev[x][0]){edges.unshift(prev[x][1]);nodes.unshift(prev[x][0])}return{dist:d[t],nodes,edges}}
+function bfs(s,closed){const g=adj(closed),seen=new Set([s]),q=[s],out=[];while(q.length){const u=q.shift();out.push(u);for(const[v]of g[u])if(!seen.has(v)){seen.add(v);q.push(v)}}return out}
+function dfs(s,closed){const g=adj(closed),seen=new Set(),out=[];(function go(u){seen.add(u);out.push(u);for(const[v]of g[u])seen.has(v)||go(v)})(s);return out}
+function kruskal(closed){const p=NODES.map((_,i)=>i),find=x=>p[x]===x?x:(p[x]=find(p[x]));const edges=[];let cost=0;
+  EDGES.map((x,e)=>[...x,e]).filter(x=>!closed.has(x[3])).sort((a,b)=>a[2]-b[2]).forEach(([u,v,w,e])=>{const a=find(u),b=find(v);if(a!==b){p[a]=b;edges.push(e);cost+=w}});return{edges,cost}}
+</script>
+
+<script id="ui">
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const chips=(arr,cls='')=>arr.map(x=>`<span class="chip ${cls}">${esc(x)}</span>`).join('');
+
+/* Tabs */
+const TABS={signal:'Live Signals',sort:'Sorting',search:'Searching',compare:'Compare',structs:'Data Structures'};
+function show(id){document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('on',s.id===id));
+  [...$('nav').children].forEach(b=>b.classList.toggle('on',b.dataset.t===id));if(id==='compare')runCompare()}
+$('nav').innerHTML=Object.entries(TABS).map(([k,v])=>`<button data-t="${k}">${v}</button>`).join('');
+$('nav').onclick=e=>e.target.dataset.t&&show(e.target.dataset.t);
+
+/* Animation player shared by sorting and searching */
+function player(draw){
+  const p={frames:[],i:0,timer:null,ms:250,
+    pause(){clearTimeout(p.timer);p.timer=null},
+    load(f){p.pause();p.frames=f;p.i=0},
+    step(){p.pause();if(p.i<p.frames.length)draw(p.frames[p.i++])},
+    play(){p.pause();(function next(){if(p.i>=p.frames.length){p.timer=null;return}draw(p.frames[p.i++]);p.timer=setTimeout(next,p.ms)})()}};
+  return p;
+}
+function parse(text,min,maxLen){
+  const parts=text.split(/[\s,]+/).filter(Boolean);
+  if(parts.length<min||parts.length>maxLen||!parts.every(x=>/^\d{1,3}$/.test(x)))return null;
+  return parts.map(Number);
+}
+const randomList=(n,max=99)=>Array.from({length:n},()=>1+Math.floor(Math.random()*max));
+const bars=(el,a,cls)=>{const max=Math.max(...a,1);el.innerHTML=a.map((v,i)=>`<div class="bar ${cls(i)}"><i style="height:${5+v/max*85}%"></i>${v}</div>`).join('')};
+const code=(el,lines,on)=>el.innerHTML=lines.map((l,i)=>`<span class="${i===on?'on':''}">${l}</span>`).join('');
+const table=(el,heads,rows,active)=>el.innerHTML='<tr>'+heads.map(h=>`<th>${h}</th>`).join('')+'</tr>'+rows.map(r=>`<tr class="${r[0]===active?'on':''}">${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
+function timeIt(fn){let n=0;const t=performance.now();let d;do{fn();n++;d=performance.now()-t}while(d<15);return d/n}
+
+/* Sorting */
+let sData=[42,10,87,45,68,81,47,97,18,23,95,31,64],sAlgo='Bubble',sTime=0;
+const sp=player(f=>{bars($('sBars'),f.a,i=>f.done.includes(i)?'ok':f.hl.includes(i)?f.type:'');
+  $('sMsg').textContent=f.msg;code($('sCode'),SORTS[sAlgo].code,f.line);sStats(f.c,f.w)});
+function sStats(c,w){$('sStats').innerHTML=`Comparisons: <b>${c}</b><br>Swaps / moves: <b>${w}</b><br>Execution time: <b>${sTime.toFixed(4)} ms</b>`}
+function sReset(){const r=runSort(sAlgo,sData,true);sTime=timeIt(()=>runSort(sAlgo,sData));sp.load(r.frames);
+  bars($('sBars'),sData,()=>'');sStats(0,0);$('sMsg').textContent=`${sAlgo} Sort ready`;code($('sCode'),SORTS[sAlgo].code,-1);
+  [...$('sAlgos').children].forEach(b=>b.classList.toggle('on',b.dataset.a===sAlgo));
+  table($('sTable'),['Algorithm','Best','Average','Worst','Extra space','Stable'],Object.entries(SORTS).map(([k,v])=>[k,...v.big]),sAlgo);
+  $('sTable').insertAdjacentHTML('beforeend','<caption style="caption-side:bottom;text-align:left"><small>k = largest value, d = digits, b = base. *Stable in the textbook version; identical numbers look the same here.</small></caption>')}
+$('sAlgos').innerHTML=Object.keys(SORTS).map(k=>`<button data-a="${k}">${k} Sort</button>`).join('');
+$('sAlgos').onclick=e=>{if(e.target.dataset.a){sAlgo=e.target.dataset.a;sReset()}};
+$('sLoad').onclick=()=>{const d=parse($('sInput').value,2,30);if(!d){$('sMsg').textContent='Enter 2–30 whole numbers from 0 to 999.';return}sData=d;sReset()};
+$('sRand').onclick=()=>{sData=randomList(14);$('sInput').value=sData;sReset()};
+$('sStart').onclick=()=>{if(sp.i>=sp.frames.length)sReset();sp.play()};
+$('sPause').onclick=()=>sp.pause();$('sStep').onclick=()=>sp.step();$('sReset').onclick=sReset;
+
+/* Searching */
+let fData=[204,117,358,562,431,689,245,790,813,126,977,503],fAlgo='Linear',fArr=[];
+const fp=player(f=>{bars($('fBars'),fArr,i=>f.end?(i===f.found?'ok':'out'):f.hl.includes(i)?'cmp':(i<f.lo||i>f.hi)?'out':'');
+  $('fMsg').textContent=f.msg;code($('fCode'),SEARCHES[fAlgo].code,f.line);fStats(f.c,f.end?f.time:null)});
+function fStats(c,t){$('fStats').innerHTML=`Comparisons: <b>${c}</b><br>Swaps: <b>0</b><br>Execution time: <b>${t==null?'–':t.toFixed(5)+' ms'}</b>`}
+function fReset(){fp.load([]);fArr=fAlgo==='Binary'?fData.slice().sort((a,b)=>a-b):fData.slice();bars($('fBars'),fArr,()=>'');
+  $('fMsg').textContent=fAlgo==='Binary'?'Binary Search needs sorted data, so the IDs were sorted first.':'Enter a target and press Search.';
+  code($('fCode'),SEARCHES[fAlgo].code,-1);fStats(0);
+  [...$('fAlgos').children].forEach(b=>b.classList.toggle('on',b.dataset.a===fAlgo));
+  table($('fTable'),['Algorithm','Best','Average','Worst','Extra space'],Object.entries(SEARCHES).map(([k,v])=>[k,...v.big]),fAlgo)}
+function fPrepare(){const v=$('fTarget').value.trim();if(v===''){$('fMsg').textContent='Enter a vehicle ID to search.';return false}
+  fReset();const t=Number(v),frames=[],r=SEARCHES[fAlgo].run(fArr,t,frames);
+  frames.push({end:true,found:r.i,hl:[],c:r.c,line:r.i<0?(fAlgo==='Linear'?3:3):2,time:timeIt(()=>SEARCHES[fAlgo].run(fArr,t)),msg:r.i<0?`ID ${t} not found`:`ID ${t} found at index ${r.i}`});
+  fp.load(frames);return true}
+let fKey='';const fReady=()=>{const k=fAlgo+fData+'|'+$('fTarget').value;if(k!==fKey||!fp.frames.length||fp.i>=fp.frames.length){if(!fPrepare())return false;fKey=k}return true};
+$('fAlgos').innerHTML=Object.keys(SEARCHES).map(k=>`<button data-a="${k}">${k} Search</button>`).join('');
+$('fAlgos').onclick=e=>{if(e.target.dataset.a){fAlgo=e.target.dataset.a;fReset()}};
+$('fLoad').onclick=()=>{const d=parse($('fInput').value,1,30);if(!d){$('fMsg').textContent='Enter 1–30 whole numbers from 0 to 999.';return}fData=d;fReset()};
+$('fRand').onclick=()=>{fData=randomList(14,999);$('fInput').value=fData;$('fTarget').value=fData[Math.floor(Math.random()*14)];fReset()};
+$('fStart').onclick=()=>{if(fReady())fp.play()};$('fStep').onclick=()=>{if(fReady())fp.step()};
+$('fPause').onclick=()=>fp.pause();$('fReset').onclick=fReset;
+document.querySelectorAll('[data-speed]').forEach((row,k)=>row.onclick=e=>{if(!e.target.dataset.ms)return;const p=k?fp:sp;p.ms=+e.target.dataset.ms;[...row.children].forEach(b=>b.classList.toggle('on',b===e.target))});
+
+/* Compare */
+const COLORS=['#5296d5','#e5645f','#5ccf7a','#f2b84b','#b084e8','#4fd0d0','#ee8fc0','#a8b84a','#d98c5f'];
+function makeData(type,n){if(type==='custom')return sData.slice();
+  if(type==='few')return Array.from({length:n},()=>[10,20,30,40,50][Math.floor(Math.random()*5)]);
+  const a=randomList(n,999);if(type==='random')return a;a.sort((x,y)=>x-y);if(type==='reversed')a.reverse();
+  if(type==='nearly')for(let k=0;k<n/20;k++){const i=Math.floor(Math.random()*(n-1));[a[i],a[i+1]]=[a[i+1],a[i]]}return a}
+function ctx2d(c){const r=devicePixelRatio||1,w=c.clientWidth||400,h=260;c.width=w*r;c.height=h*r;const x=c.getContext('2d');x.scale(r,r);x.font='11px system-ui';return{x,w,h}}
+function barChart(c,labels,vals){const{x,w,h}=ctx2d(c),max=Math.max(...vals)||1,left=92;
+  vals.forEach((v,i)=>{const y=i*(h/vals.length)+3,bh=h/vals.length-7,bw=(w-left-70)*v/max;
+    x.fillStyle='#c9d1dc';x.textAlign='right';x.fillText(labels[i],left-8,y+bh/2+4);x.fillStyle=COLORS[i];x.fillRect(left,y,Math.max(bw,1),bh);
+    x.fillStyle='#c9d1dc';x.textAlign='left';x.fillText(v<10?+v.toFixed(3):Math.round(v).toLocaleString(),left+bw+6,y+bh/2+4)})}
+function lineChart(c,xs,series){const{x,w,h}=ctx2d(c),max=Math.max(...series.flatMap(s=>s.v))||1,L=60,B=22;
+  const px=i=>L+i*(w-L-20)/(xs.length-1),py=v=>h-B-v/max*(h-B-14);
+  x.strokeStyle='#2b3442';x.fillStyle='#8893a3';
+  for(let k=0;k<=4;k++){const v=max*k/4;x.beginPath();x.moveTo(L,py(v));x.lineTo(w-10,py(v));x.stroke();x.textAlign='right';x.fillText(Math.round(v).toLocaleString(),L-6,py(v)+4)}
+  x.textAlign='center';xs.forEach((n,i)=>x.fillText(n,px(i),h-6));
+  series.forEach(s=>{x.strokeStyle=s.color;x.lineWidth=2;x.beginPath();s.v.forEach((v,i)=>i?x.lineTo(px(i),py(v)):x.moveTo(px(i),py(v)));x.stroke()})}
+function runCompare(){
+  const type=$('cType').value,n=Math.min(5000,Math.max(10,Math.floor(+$('cSize').value)||1000));$('cSize').value=n;
+  const data=makeData(type,n),names=Object.keys(SORTS);
+  const res=names.map(k=>{const r=runSort(k,data);return{k,c:r.c,w:r.w,t:timeIt(()=>runSort(k,data))}});
+  $('cMsg').textContent=`${data.length} items, ${$('cType').selectedOptions[0].text}. Fastest: ${res.reduce((a,b)=>a.t<b.t?a:b).k} Sort`;
+  table($('cTable'),['Algorithm','Time (ms)','Comparisons','Swaps / moves'],res.map(r=>[r.k,r.t.toFixed(4),r.c.toLocaleString(),r.w.toLocaleString()]));
+  barChart($('cTime'),names,res.map(r=>r.t));barChart($('cCmp'),names,res.map(r=>r.c));barChart($('cSwp'),names,res.map(r=>r.w));
+  const six=['Bubble','Selection','Insertion','Merge','Quick','Heap'],sizes=[50,100,200,400,800];
+  const sets=sizes.map(m=>makeData(type==='custom'?'random':type,m));
+  lineChart($('cGrow'),sizes,six.map((k,i)=>({color:COLORS[i],v:sets.map(d=>runSort(k,d).c)})));
+  $('cLegend').innerHTML=six.map((k,i)=>`<span class="chip" style="border-color:${COLORS[i]};color:${COLORS[i]}">${k}</span>`).join('');
+  const ns=[10,100,1000,5000,10000];
+  lineChart($('cSearch'),ns,['Linear','Binary'].map((k,i)=>({color:[COLORS[0],COLORS[2]][i],v:ns.map(m=>SEARCHES[k].run(Array.from({length:m},(_,j)=>j),m).c)})));
+}
+$('cRun').onclick=runCompare;
+
+/* Live signals: queues + circular linked list + priority queue */
+const DIRS=['North','East','South','West'];
+const phases=DIRS.map((d,i)=>({i,d,q:[],next:null}));phases.forEach((p,i)=>p.next=phases[(i+1)%4]);
+let phase=phases[0],autoId=null,plateNo=100,order=0;
+const emergencies=new Heap((a,b)=>a.p>b.p||(a.p===b.p&&a.o<b.o));
+const plate=()=>`LHR-${plateNo++}`;
+function drawSignals(){
+  $('roads').innerHTML=phases.map(p=>`<div class="road ${p===phase?'go':''}"><span class="light"></span><b>${p.d}</b> <small>${p.q.length} waiting</small><div class="chips">${chips(p.q.slice(0,8))}${p.q.length>8?' …':''}</div></div>`).join('');
+  $('heapView').innerHTML=emergencies.d.length?emergencies.d.map(e=>`<span class="chip em">${e.name} (priority ${e.p})</span>`).join(''):'<small>No emergency vehicles waiting</small>';
+}
+function arrive(){phases.forEach(p=>{for(let k=Math.floor(Math.random()*3);k>0;k--)p.q.push(plate())});$('sigMsg').textContent='New vehicles joined the rear of the queues.';drawSignals()}
+function tick(){
+  if(emergencies.d.length){const e=emergencies.pop();phase=phases[e.road];$('sigMsg').textContent=`Green override: ${e.name} passes from ${phase.d}`}
+  else{phase=phase.next;const gone=phase.q.splice(0,3);$('sigMsg').textContent=`${phase.d} is green: ${gone.length?gone.join(', ')+' passed':'no vehicles waiting'}`}
+  drawSignals();
+}
+$('arrive').onclick=arrive;$('tick').onclick=tick;
+$('ambulance').onclick=()=>{const kinds=[['Ambulance',3],['Fire truck',2],['Police',1]],[k,p]=kinds[Math.floor(Math.random()*3)],road=Math.floor(Math.random()*4);
+  emergencies.push({name:`${k} from ${DIRS[road]}`,p,road,o:order++});$('sigMsg').textContent=`${k} added to the priority queue.`;drawSignals()};
+$('ambulance').textContent='Send emergency vehicle';
+$('auto').onclick=()=>{if(autoId){clearInterval(autoId);autoId=null}else{let t=0;autoId=setInterval(()=>{if(t++%3===0)arrive();tick()},1200)}
+  $('auto').textContent=autoId?'Stop':'Auto run';$('auto').classList.toggle('on',!!autoId)};
+
+/* Stack */
+const stack=['Extend North green','Close Harbour Road'];
+function drawStack(note){$('stView').innerHTML=(stack.length?'<b>TOP →</b>'+chips(stack.slice().reverse()):'<small>Stack is empty</small>')+(note?`<small>${esc(note)}</small>`:'')}
+$('stPush').onclick=()=>{const v=$('stIn').value.trim();if(v){stack.push(v);$('stIn').value='';drawStack()}};
+$('stPop').onclick=()=>{const v=stack.pop();drawStack(v?'Undone: '+v:'Nothing to undo')};
+
+/* Doubly linked list */
+const list={head:null,tail:null,
+  add(v,front){const n={v,prev:null,next:null};if(!this.head)this.head=this.tail=n;else if(front){n.next=this.head;this.head.prev=n;this.head=n}else{n.prev=this.tail;this.tail.next=n;this.tail=n}},
+  remove(v){for(let n=this.head;n;n=n.next)if(n.v===v){n.prev?n.prev.next=n.next:this.head=n.next;n.next?n.next.prev=n.prev:this.tail=n.prev;return true}return false},
+  values(rev){const out=[];for(let n=rev?this.tail:this.head;n;n=rev?n.prev:n.next)out.push(n.v);return out}};
+function drawList(rev,note){const v=list.values(rev);$('llView').innerHTML=`<b>${rev?'TAIL':'HEAD'}</b>`+v.map(x=>`<span class="chip">${esc(x)}</span>⇄`).join('')+'<small>null</small>'+(note?` <small>${esc(note)}</small>`:'')}
+['BUS-11','CAR-42','VAN-07'].forEach(v=>list.add(v));
+const llVal=()=>$('llIn').value.trim().toUpperCase();
+$('llHead').onclick=()=>{if(llVal()){list.add(llVal(),true);drawList()}};
+$('llTail').onclick=()=>{if(llVal()){list.add(llVal());drawList()}};
+$('llDel').onclick=()=>drawList(false,list.remove(llVal())?'Removed':'Plate not found');
+$('llRev').onclick=()=>drawList(true);
+
+/* Hash table */
+const SIZE=7,buckets=Array.from({length:SIZE},()=>[]);
+const hash=s=>[...s].reduce((h,c)=>(h*31+c.charCodeAt(0))%SIZE,0);
+function drawHash(hit){$('hView').innerHTML=buckets.map((b,i)=>`<div class="chips" style="min-height:28px;margin:3px 0"><small>[${i}]</small>${b.map(e=>`<span class="chip ${e.k===hit?'hit':''}">${esc(e.k)}: ${esc(e.v)}</span>`).join('→')}</div>`).join('')}
+function hPut(k,v){const b=buckets[hash(k)],e=b.find(x=>x.k===k);e?e.v=v:b.push({k,v})}
+[['LEB-123','Ali'],['KHI-555','Sara'],['ISB-900','Usman']].forEach(([k,v])=>hPut(k,v));
+const hKey=()=>$('hPlate').value.trim().toUpperCase();
+$('hPut').onclick=()=>{const k=hKey(),v=$('hOwner').value.trim();if(!k||!v){$('hMsg').textContent='Enter a plate and an owner.';return}hPut(k,v);drawHash(k);$('hMsg').textContent=`${k} stored in bucket ${hash(k)}`};
+$('hGet').onclick=()=>{const k=hKey(),e=buckets[hash(k)].find(x=>x.k===k);drawHash(k);$('hMsg').textContent=e?`Owner: ${e.v} (bucket ${hash(k)})`:'Not registered'};
+$('hDel').onclick=()=>{const k=hKey(),b=buckets[hash(k)],i=b.findIndex(x=>x.k===k);if(i>=0)b.splice(i,1);drawHash();$('hMsg').textContent=i>=0?'Deleted':'Not registered'};
+
+/* BST / AVL */
+let root=null,avl=true,values=[80,65,95,72,110,60,88];
+values.forEach(v=>root=insert(root,v,avl));
+function drawTree(path=[]){
+  let lines='',dots='',k=0,depth=H(root);const total=traverse(root,'in').length,pos=new Map();
+  (function place(n,d){if(!n)return;place(n.l,d+1);pos.set(n,[600*(++k)/(total+1),25+d*Math.min(55,260/Math.max(depth-1,1))]);place(n.r,d+1)})(root,0);
+  pos.forEach(([x,y],n)=>{for(const c of[n.l,n.r])if(c){const[a,b]=pos.get(c);lines+=`<line x1="${x}" y1="${y}" x2="${a}" y2="${b}" stroke="#44516a" stroke-width="2"/>`}
+    dots+=`<circle cx="${x}" cy="${y}" r="16" fill="${path.includes(n.v)?'#5ccf7a':'#5296d5'}"/><text x="${x}" y="${y+4}" text-anchor="middle" font-size="12" fill="#000">${n.v}</text>`});
+  $('tView').innerHTML=lines+dots;
+  const o=$('tOrder');$('tMsg').textContent=`${o.selectedOptions[0].text}: ${traverse(root,o.value).join(', ')||'empty'}`;
+}
+const tVal=()=>{const s=$('tIn').value,v=Number(s);return s!==''&&Number.isInteger(v)&&v>=0&&v<=999?v:null};
+$('tAdd').onclick=()=>{const v=tVal();if(v===null||traverse(root,'in').length>=25){$('tMsg').textContent='Enter 0–999 (up to 25 nodes).';return}root=insert(root,v,avl);drawTree([v])};
+$('tDel').onclick=()=>{const v=tVal();if(v!==null){root=remove(root,v,avl);drawTree()}};
+$('tFind').onclick=()=>{const v=tVal();if(v===null)return;const path=[];let n=root;while(n){path.push(n.v);if(n.v===v)break;n=v<n.v?n.l:n.r}drawTree(path);$('tMsg').textContent=`${n?'Found':'Not found'}. Path: ${path.join(' → ')}`};
+$('tOrder').onchange=()=>drawTree();
+$('tAvl').onclick=()=>{avl=!avl;const v=traverse(root,'level');root=null;v.forEach(x=>root=insert(root,x,avl));$('tAvl').textContent='AVL balancing: '+(avl?'ON':'OFF');drawTree()};
+
+/* Graph */
+const closed=new Set();let gTimer=null;
+function drawGraph(es=[],ns=[]){$('gView').innerHTML=EDGES.map(([u,v,w],e)=>{const[,x1,y1]=NODES[u],[,x2,y2]=NODES[v],mx=(x1+x2)/2,my=(y1+y2)/2;
+    return`<g data-e="${e}" style="cursor:pointer"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="transparent" stroke-width="22"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${closed.has(e)?'#e5645f':es.includes(e)?'#5ccf7a':'#44516a'}" stroke-width="${es.includes(e)?7:4}" ${closed.has(e)?'stroke-dasharray="8 8"':''}/><text x="${mx}" y="${my-5}" fill="#f2b84b" font-size="15" text-anchor="middle">${closed.has(e)?'✕':w+' km'}</text></g>`}).join('')+
+  NODES.map(([name,x,y],i)=>`<circle cx="${x}" cy="${y}" r="17" fill="${ns.includes(i)?'#5ccf7a':'#5296d5'}"/><text x="${x}" y="${y+35}" fill="#c9d1dc" font-size="14" text-anchor="middle">${name}</text>`).join('')}
+const gStop=()=>clearInterval(gTimer);
+function walk(label,order){gStop();let i=0;gTimer=setInterval(()=>{drawGraph([],order.slice(0,++i));$('gMsg').textContent=`${label}: ${order.slice(0,i).map(x=>NODES[x][0]).join(' → ')}`;if(i>=order.length)gStop()},500)}
+['gFrom','gTo'].forEach((id,k)=>{$(id).innerHTML=NODES.map((n,i)=>`<option value="${i}">${k?'To':'From'}: ${n[0]}</option>`).join('');$(id).value=k?6:0});
+$('gView').onclick=e=>{const g=e.target.closest('[data-e]');if(!g)return;const id=+g.dataset.e;gStop();closed.has(id)?closed.delete(id):closed.add(id);drawGraph();$('gMsg').textContent=closed.has(id)?'Road closed. Run a route again.':'Road reopened.'};
+$('gDij').onclick=()=>{gStop();const r=dijkstra(+$('gFrom').value,+$('gTo').value,closed);drawGraph(r?r.edges:[],r?r.nodes:[]);$('gMsg').textContent=r?`${r.nodes.map(i=>NODES[i][0]).join(' → ')} (${r.dist} km)`:'No open route between these junctions.'};
+$('gBfs').onclick=()=>walk('BFS',bfs(+$('gFrom').value,closed));
+$('gDfs').onclick=()=>walk('DFS',dfs(+$('gFrom').value,closed));
+$('gMst').onclick=()=>{gStop();const r=kruskal(closed);drawGraph(r.edges);$('gMsg').textContent=`Minimum road set to connect reachable junctions: ${r.cost} km`};
+$('gClear').onclick=()=>{gStop();closed.clear();drawGraph();$('gMsg').textContent='All roads are open.'};
+
+/* Start */
+$('sInput').value=sData;$('fInput').value=fData;$('fTarget').value=689;
+sReset();fReset();arrive();arrive();drawStack();drawList();drawHash();drawTree();drawGraph();show('signal');
+</script>
+</body>
+</html>
